@@ -64,11 +64,31 @@ public class AuthController {
      */
     @PostMapping("/logout")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request) {
-        String authHeader  = request.getHeader("Authorization");
-        String accessToken = authHeader.substring(7);
+    public ResponseEntity<ApiResponse<Void>> logout(
+            HttpServletRequest request
+    ) {
+
+        String authHeader =
+                request.getHeader("Authorization");
+
+        if (authHeader == null
+                || !authHeader.startsWith("Bearer ")) {
+
+            throw new IllegalArgumentException(
+                    "Authorization header không hợp lệ"
+            );
+        }
+
+        String accessToken =
+                authHeader.substring(7);
+
         authService.logout(accessToken);
-        return ResponseEntity.ok(ApiResponse.success("Đăng xuất thành công"));
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Đăng xuất thành công"
+                )
+        );
     }
 
     /**
