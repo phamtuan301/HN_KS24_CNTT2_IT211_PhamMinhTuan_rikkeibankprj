@@ -43,8 +43,7 @@ public class SecurityConfig {
 
                         // Public endpoints — không cần token
                         .requestMatchers(
-                                "/api/auth/**",
-                                "/api/v1/kyc/upload"
+                                "/api/auth/**"
                         ).permitAll()
 
                         // Admin only

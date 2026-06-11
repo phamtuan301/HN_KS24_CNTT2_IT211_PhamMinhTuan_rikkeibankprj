@@ -1,19 +1,19 @@
 package com.example.rikkeibank.service.impl;
-
 import com.example.rikkeibank.dto.request.KycUploadRequest;
 import com.example.rikkeibank.dto.response.KycResponse;
 import com.example.rikkeibank.entity.KycProfile;
 import com.example.rikkeibank.entity.User;
+import com.example.rikkeibank.exception.ResourceNotFoundException;
 import com.example.rikkeibank.repository.KycProfileRepository;
 import com.example.rikkeibank.repository.UserRepository;
 import com.example.rikkeibank.service.CloudStorageService;
 import com.example.rikkeibank.service.KycService;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
@@ -23,7 +23,6 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class KycServiceImpl implements KycService {
-
     private static final Set<String> ALLOWED_CONTENT_TYPES =
             Set.of(
                     "image/jpeg",
@@ -43,32 +42,30 @@ public class KycServiceImpl implements KycService {
     ) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(
-                        () -> new RuntimeException("User not found")
-                );
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy user với id: " + userId
+                        ));
 
         validateFile(request.getIdCardFront());
 
         kycRepository.findByUserId(userId)
                 .ifPresent(existing -> {
 
-                    if (existing.getStatus()
-                            != KycProfile.Status.REJECT) {
+                    if (existing.getStatus() != KycProfile.Status.REJECT) {
 
-                        throw new RuntimeException(
-                                "KYC profile already exists with status "
+                        throw new IllegalStateException(
+                                "Hồ sơ KYC đã tồn tại với trạng thái: "
                                         + existing.getStatus()
                         );
                     }
                 });
 
         if (!kycRepository.existsByUserId(userId)
-                && kycRepository.existsByIdNumber(
-                request.getIdNumber()
-        )) {
+                && kycRepository.existsByIdNumber(request.getIdNumber())) {
 
-            throw new RuntimeException(
-                    "ID Number already exists"
+            throw new IllegalArgumentException(
+                    "Số CCCD/Passport đã tồn tại"
             );
         }
 
@@ -85,37 +82,15 @@ public class KycServiceImpl implements KycService {
                                         .build()
                         );
 
-        profile.setIdNumber(
-                request.getIdNumber()
-        );
+        profile.setIdNumber(request.getIdNumber());
+        profile.setFullName(request.getFullName());
+        profile.setDob(request.getDob());
+        profile.setSex(request.getSex());
+        profile.setAddress(request.getAddress());
+        profile.setIdCardFrontUrl(imageUrl);
 
-        profile.setFullName(
-                request.getFullName()
-        );
-
-        profile.setDob(
-                request.getDob()
-        );
-
-        profile.setSex(
-                request.getSex()
-        );
-
-        profile.setAddress(
-                request.getAddress()
-        );
-
-        profile.setIdCardFrontUrl(
-                imageUrl
-        );
-
-        profile.setStatus(
-                KycProfile.Status.PENDING
-        );
-
-        profile.setVerifiedAt(
-                null
-        );
+        profile.setStatus(KycProfile.Status.PENDING);
+        profile.setVerifiedAt(null);
 
         profile = kycRepository.save(profile);
 
@@ -131,92 +106,70 @@ public class KycServiceImpl implements KycService {
     @Transactional
     public void approve(Long kycId) {
 
-        KycProfile profile =
-                findKycOrThrow(kycId);
+        KycProfile profile = findKycOrThrow(kycId);
 
-        if (profile.getStatus()
-                != KycProfile.Status.PENDING) {
+        if (profile.getStatus() != KycProfile.Status.PENDING) {
 
-            throw new RuntimeException(
-                    "KYC already processed"
+            throw new IllegalStateException(
+                    "Hồ sơ đã được xử lý trước đó với trạng thái: "
+                            + profile.getStatus()
             );
         }
 
-        profile.setStatus(
-                KycProfile.Status.CONFIRM
-        );
-
-        profile.setVerifiedAt(
-                LocalDateTime.now()
-        );
+        profile.setStatus(KycProfile.Status.CONFIRM);
+        profile.setVerifiedAt(LocalDateTime.now());
 
         User user = profile.getUser();
-
         user.setIsKyc(true);
 
         userRepository.save(user);
-
         kycRepository.save(profile);
 
-        log.info(
-                "[KYC] Approved profile {}",
-                kycId
-        );
+        log.info("[KYC] Approved profile {}", kycId);
     }
 
     @Override
     @Transactional
     public void reject(Long kycId) {
 
-        KycProfile profile =
-                findKycOrThrow(kycId);
+        KycProfile profile = findKycOrThrow(kycId);
 
-        if (profile.getStatus()
-                != KycProfile.Status.PENDING) {
+        if (profile.getStatus() != KycProfile.Status.PENDING) {
 
-            throw new RuntimeException(
-                    "KYC already processed"
+            throw new IllegalStateException(
+                    "Hồ sơ đã được xử lý trước đó với trạng thái: "
+                            + profile.getStatus()
             );
         }
 
-        profile.setStatus(
-                KycProfile.Status.REJECT
-        );
-
-        profile.setVerifiedAt(
-                LocalDateTime.now()
-        );
+        profile.setStatus(KycProfile.Status.REJECT);
+        profile.setVerifiedAt(LocalDateTime.now());
 
         User user = profile.getUser();
-
         user.setIsKyc(false);
 
         userRepository.save(user);
-
         kycRepository.save(profile);
 
-        log.info(
-                "[KYC] Rejected profile {}",
-                kycId
-        );
+        log.info("[KYC] Rejected profile {}", kycId);
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public KycResponse getMyKyc(Long userId) {
 
         KycProfile profile =
                 kycRepository.findByUserId(userId)
-                        .orElseThrow(
-                                () -> new RuntimeException(
-                                        "KYC profile not found"
-                                )
-                        );
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Không tìm thấy hồ sơ KYC"
+                                ));
 
         return mapToResponse(profile);
     }
 
-    @Transactional
+    @Override
+    @Transactional(readOnly = true)
     public Page<KycResponse> getPendingKyc(
             Pageable pageable
     ) {
@@ -229,7 +182,8 @@ public class KycServiceImpl implements KycService {
                 .map(this::mapToResponse);
     }
 
-    @Transactional
+    @Override
+    @Transactional(readOnly = true)
     public KycResponse getKycById(
             Long kycId
     ) {
@@ -239,16 +193,13 @@ public class KycServiceImpl implements KycService {
         );
     }
 
-    private KycProfile findKycOrThrow(
-            Long id
-    ) {
+    private KycProfile findKycOrThrow(Long id) {
 
         return kycRepository.findById(id)
-                .orElseThrow(
-                        () -> new RuntimeException(
-                                "KYC profile not found"
-                        )
-                );
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy hồ sơ KYC với id: " + id
+                        ));
     }
 
     private void validateFile(
@@ -257,29 +208,27 @@ public class KycServiceImpl implements KycService {
 
         if (file == null || file.isEmpty()) {
 
-            throw new RuntimeException(
-                    "File is required"
+            throw new IllegalArgumentException(
+                    "Vui lòng tải lên ảnh CCCD"
             );
         }
 
-        if (file.getSize()
-                > 5 * 1024 * 1024) {
+        if (file.getSize() > 5 * 1024 * 1024) {
 
-            throw new RuntimeException(
-                    "File size exceeds 5MB"
+            throw new IllegalArgumentException(
+                    "Kích thước file vượt quá giới hạn 5MB"
             );
         }
 
-        String contentType =
-                file.getContentType();
+        String contentType = file.getContentType();
 
         if (contentType == null
                 || !ALLOWED_CONTENT_TYPES.contains(
                 contentType.toLowerCase()
         )) {
 
-            throw new RuntimeException(
-                    "Only JPG, JPEG, PNG allowed"
+            throw new IllegalArgumentException(
+                    "Chỉ chấp nhận file JPG, JPEG hoặc PNG"
             );
         }
     }
@@ -292,13 +241,16 @@ public class KycServiceImpl implements KycService {
                 .id(profile.getId())
                 .idNumber(profile.getIdNumber())
                 .fullName(profile.getFullName())
-                .idCardFrontUrl(
-                        profile.getIdCardFrontUrl()
-                )
+                .dob(profile.getDob())
+                .sex(profile.getSex())
+                .address(profile.getAddress())
+                .idCardFrontUrl(profile.getIdCardFrontUrl())
                 .status(profile.getStatus())
-                .createdAt(
-                        profile.getCreatedAt()
-                )
+                .verifiedAt(profile.getVerifiedAt())
+                .createdAt(profile.getCreatedAt())
+                .userId(profile.getUser().getId())
+                .username(profile.getUser().getUsername())
                 .build();
     }
+
 }

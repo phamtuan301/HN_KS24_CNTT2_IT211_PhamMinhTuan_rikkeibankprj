@@ -35,7 +35,7 @@ public class LoggingAspect {
 
     // Pointcut: nhắm vào method transfer() trong TransactionServiceImpl
     private static final String TRANSFER_POINTCUT =
-            "execution(* com.rikkei.bank.service.impl.TransactionServiceImpl.transfer(..))";
+            "execution(* com.example.rikkeibank.service.impl.TransactionServiceImpl.transfer(..))";
 
     // -------  @Before: Log TRƯỚC KHI bắt đầu  -------
 
