@@ -53,11 +53,11 @@ public class GlobalExceptionHandler {
 
     /**
      * Bắt mọi IllegalArgumentException được ném thủ công trong Service:
-     *  - "Username đã tồn tại"
-     *  - "Mã PIN giao dịch không chính xác"
-     *  - "Sai định dạng file. Chỉ chấp nhận JPEG hoặc PNG"
-     *  - "PIN mới và xác nhận PIN không khớp"
-     *  ... v.v
+     * - "Username đã tồn tại"
+     * - "Mã PIN giao dịch không chính xác"
+     * - "Sai định dạng file. Chỉ chấp nhận JPEG hoặc PNG"
+     * - "PIN mới và xác nhận PIN không khớp"
+     * ... v.v
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(
@@ -166,9 +166,9 @@ public class GlobalExceptionHandler {
 
     /**
      * Bắt mọi IllegalStateException — dùng cho các tình huống xung đột trạng thái:
-     *  - "Tài khoản nguồn đang bị khóa"
-     *  - "Hồ sơ eKYC hiện đang ở trạng thái PENDING — không thể nộp lại"
-     *  - "Hồ sơ đã được xử lý trước đó với trạng thái: CONFIRM"
+     * - "Tài khoản nguồn đang bị khóa"
+     * - "Hồ sơ eKYC hiện đang ở trạng thái PENDING — không thể nộp lại"
+     * - "Hồ sơ đã được xử lý trước đó với trạng thái: CONFIRM"
      */
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(
