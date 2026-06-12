@@ -8,7 +8,8 @@ import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.springframework.stereotype.Component;
-
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -91,5 +92,34 @@ public class LoggingAspect {
                 username, fromId, amount,
                 ex.getClass().getSimpleName(), ex.getMessage(),
                 LocalDateTime.now().format(FMT));
+    }
+    /**
+     * =============================================================
+     * PERFORMANCE LOGGING
+     * Ghi thời gian thực thi cho toàn bộ ServiceImpl
+     * (AF1 - Advanced Function 1)
+     * =============================================================
+     */
+    @Around("execution(* com.example.rikkeibank.service.impl.*.*(..))")
+    public Object logExecutionTime(
+            ProceedingJoinPoint joinPoint
+    ) throws Throwable {
+
+        long startTime = System.currentTimeMillis();
+
+        try {
+            return joinPoint.proceed();
+        } finally {
+
+            long executionTime =
+                    System.currentTimeMillis() - startTime;
+
+            log.info(
+                    "[PERFORMANCE] Method={} | ExecutionTime={} ms | Time={}",
+                    joinPoint.getSignature().toShortString(),
+                    executionTime,
+                    LocalDateTime.now().format(FMT)
+            );
+        }
     }
 }
